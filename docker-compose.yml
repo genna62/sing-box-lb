@@ -6,8 +6,6 @@ services:
     image: sing-box-lb
     container_name: sing-box
     restart: always
-    networks:
-      - searxng-net
     volumes:
       # Put your config.json in ./config (see release/config/config.json for a sample)
       - ./config:/etc/sing-box/
@@ -29,8 +27,3 @@ services:
 
 volumes:
   sing-box-data:
-
-networks:
-  searxng-net:
-    name: aikyc_searxng-net
-    external: true
