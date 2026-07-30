@@ -17,6 +17,7 @@
 /experimental/libbox/*.nupkg
 .DS_Store
 /config.d/
+/config/
 /venv/
 CLAUDE.md
 AGENTS.md

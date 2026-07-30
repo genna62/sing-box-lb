@@ -1,0 +1,29 @@
+services:
+  sing-box:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: sing-box-lb
+    container_name: sing-box
+    restart: always
+    volumes:
+      # Put your config.json in ./config (see release/config/config.json for a sample)
+      - ./config:/etc/sing-box/
+      # Persistent state (cache.db, downloaded rule-sets)
+      - sing-box-data:/var/lib/sing-box
+    command: -D /var/lib/sing-box -C /etc/sing-box/ run
+    ports:
+      # Must match the inbound listen_port(s) in your config
+      - "8080:8080"
+    # For a server deployment on Linux, host networking avoids keeping the
+    # port list in sync with the config — replace the ports section with:
+    #   network_mode: host
+    #
+    # Required only for tun inbounds:
+    # cap_add:
+    #   - NET_ADMIN
+    # devices:
+    #   - /dev/net/tun:/dev/net/tun
+
+volumes:
+  sing-box-data:
