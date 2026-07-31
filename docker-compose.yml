@@ -14,7 +14,7 @@ services:
     command: -D /var/lib/sing-box -C /etc/sing-box/ run
     ports:
       # Must match the inbound listen_port(s) in your config
-      - "8080:8080"
+      - '18080:8080'   # was '8080:8080'
     # For a server deployment on Linux, host networking avoids keeping the
     # port list in sync with the config — replace the ports section with:
     #   network_mode: host
