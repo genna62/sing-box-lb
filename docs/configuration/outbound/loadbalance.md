@@ -52,3 +52,5 @@ The test interval. `3m` will be used if empty.
 #### idle_timeout
 
 The idle timeout. `30m` will be used if empty.
+
+A member is removed from selection after three consecutive URL test failures. A successful URL test immediately restores it. When every member is unavailable, the configured `fallback` outbound is used.
