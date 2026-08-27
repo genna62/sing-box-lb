@@ -364,7 +364,10 @@ func (g *LoadBalanceTestGroup) recordURLTestSuccess(realTag string, delay uint16
 func (g *LoadBalanceTestGroup) recordURLTestFailure(realTag string) bool {
 	g.healthAccess.Lock()
 	defer g.healthAccess.Unlock()
-	count := g.failures[realTag] + 1
+	count := g.failures[realTag]
+	if count < ^uint8(0) {
+		count++
+	}
 	g.failures[realTag] = count
 	if count < loadBalanceFailureThreshold {
 		return false

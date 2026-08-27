@@ -81,6 +81,20 @@ func TestLoadBalanceHealthTracksFailuresIndependently(t *testing.T) {
 	require.NotNil(t, group.history.LoadURLTestHistory("proxy-b"))
 }
 
+func TestLoadBalanceHealthFailureCountDoesNotWrap(t *testing.T) {
+	group := newLoadBalanceTestGroup()
+	group.recordURLTestSuccess("proxy-a", 1)
+	require.False(t, group.recordURLTestFailure("proxy-a"))
+	require.False(t, group.recordURLTestFailure("proxy-a"))
+
+	for range 256 {
+		require.True(t, group.recordURLTestFailure("proxy-a"))
+	}
+
+	require.Equal(t, uint8(255), group.failureCount("proxy-a"))
+	require.Nil(t, group.history.LoadURLTestHistory("proxy-a"))
+}
+
 func TestRoundRobinPreservesOrderForHealthyMembers(t *testing.T) {
 	group := newLoadBalanceTestGroup()
 	first := newTestOutbound("proxy-a")
