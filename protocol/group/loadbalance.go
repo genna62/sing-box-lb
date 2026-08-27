@@ -346,6 +346,23 @@ func (g *LoadBalanceTestGroup) URLTest(ctx context.Context) (map[string]uint16, 
 	return g.urlTest(ctx, false)
 }
 
+const loadBalanceFailureThreshold uint8 = 3
+
+func (g *LoadBalanceTestGroup) recordURLTestSuccess(realTag string, delay uint16) {
+	g.history.RecordLoadBalanceURLTestSuccess(realTag, &adapter.URLTestHistory{
+		Time:  time.Now(),
+		Delay: delay,
+	})
+}
+
+func (g *LoadBalanceTestGroup) recordURLTestFailure(realTag string) bool {
+	return g.history.RecordLoadBalanceURLTestFailure(realTag)
+}
+
+func (g *LoadBalanceTestGroup) failureCount(realTag string) uint8 {
+	return g.history.LoadBalanceURLTestFailureCount(realTag)
+}
+
 func (g *LoadBalanceTestGroup) urlTest(ctx context.Context, force bool) (map[string]uint16, error) {
 	if g.checking.Swap(true) {
 		return nil, nil
@@ -373,14 +390,15 @@ func (g *LoadBalanceTestGroup) urlTest(ctx context.Context, force bool) (map[str
 			defer cancel()
 			t, err := urltest.URLTest(testCtx, g.link, p)
 			if err != nil {
-				g.logger.Debug("outbound ", tag, " unavailable: ", err)
-				g.history.DeleteURLTestHistory(realTag)
+				removed := g.recordURLTestFailure(realTag)
+				if removed {
+					g.logger.Debug("outbound ", tag, " unavailable after ", loadBalanceFailureThreshold, " consecutive URL test failures: ", err)
+				} else {
+					g.logger.Debug("outbound ", tag, " URL test failed; retaining health state: ", err)
+				}
 			} else {
+				g.recordURLTestSuccess(realTag, t)
 				g.logger.Debug("outbound ", tag, " available: ", t, "ms")
-				g.history.StoreURLTestHistory(realTag, &adapter.URLTestHistory{
-					Time:  time.Now(),
-					Delay: t,
-				})
 			}
 			return nil, nil
 		})

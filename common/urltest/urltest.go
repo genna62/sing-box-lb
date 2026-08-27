@@ -18,14 +18,16 @@ import (
 )
 
 type HistoryStorage struct {
-	access       sync.RWMutex
-	delayHistory map[string]*adapter.URLTestHistory
-	updateHooks  []*observable.Subscriber[struct{}]
+	access              sync.RWMutex
+	delayHistory        map[string]*adapter.URLTestHistory
+	loadBalanceFailures map[string]uint8
+	updateHooks         []*observable.Subscriber[struct{}]
 }
 
 func NewHistoryStorage() *HistoryStorage {
 	return &HistoryStorage{
-		delayHistory: make(map[string]*adapter.URLTestHistory),
+		delayHistory:        make(map[string]*adapter.URLTestHistory),
+		loadBalanceFailures: make(map[string]uint8),
 	}
 }
 
@@ -62,6 +64,41 @@ func (s *HistoryStorage) StoreURLTestHistory(tag string, history *adapter.URLTes
 	s.delayHistory[tag] = history
 	s.notifyUpdated()
 	s.access.Unlock()
+}
+
+const loadBalanceFailureThreshold uint8 = 3
+
+// RecordLoadBalanceURLTestSuccess updates LoadBalance health atomically for a shared history storage.
+func (s *HistoryStorage) RecordLoadBalanceURLTestSuccess(tag string, history *adapter.URLTestHistory) {
+	s.access.Lock()
+	delete(s.loadBalanceFailures, tag)
+	s.delayHistory[tag] = history
+	s.notifyUpdated()
+	s.access.Unlock()
+}
+
+// RecordLoadBalanceURLTestFailure reports whether this failure removed the existing health state.
+func (s *HistoryStorage) RecordLoadBalanceURLTestFailure(tag string) bool {
+	s.access.Lock()
+	count := s.loadBalanceFailures[tag]
+	if count < ^uint8(0) {
+		count++
+	}
+	s.loadBalanceFailures[tag] = count
+	if count < loadBalanceFailureThreshold {
+		s.access.Unlock()
+		return false
+	}
+	delete(s.delayHistory, tag)
+	s.notifyUpdated()
+	s.access.Unlock()
+	return true
+}
+
+func (s *HistoryStorage) LoadBalanceURLTestFailureCount(tag string) uint8 {
+	s.access.RLock()
+	defer s.access.RUnlock()
+	return s.loadBalanceFailures[tag]
 }
 
 func (s *HistoryStorage) notifyUpdated() {

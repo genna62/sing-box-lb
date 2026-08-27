@@ -52,3 +52,5 @@ The test interval. `3m` will be used if empty.
 #### idle_timeout
 
 The idle timeout. `30m` will be used if empty.
+
+Only failed LoadBalance URLTests increment a member's consecutive failure count. The first and second consecutive failures preserve the member's existing health and eligibility state; the third removes existing health state. A successful LoadBalance URLTest writes health state and resets its consecutive failure count to zero. When every member is unavailable, the configured `fallback` outbound is used.
