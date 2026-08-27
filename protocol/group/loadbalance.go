@@ -240,8 +240,6 @@ type LoadBalanceTestGroup struct {
 	history       *urltest.HistoryStorage
 	checking      atomic.Bool
 	access        sync.Mutex
-	healthAccess  sync.Mutex
-	failures      map[string]uint8
 	ticker        *time.Ticker
 	close         chan struct{}
 	started       bool
@@ -271,7 +269,6 @@ func NewLoadBalanceTestGroup(ctx context.Context, outboundManager adapter.Outbou
 		interval:    interval,
 		idleTimeout: idleTimeout,
 		history:     history,
-		failures:    make(map[string]uint8),
 		close:       make(chan struct{}),
 		pause:       service.FromContext[pause.Manager](ctx),
 	}, nil
@@ -352,34 +349,18 @@ func (g *LoadBalanceTestGroup) URLTest(ctx context.Context) (map[string]uint16, 
 const loadBalanceFailureThreshold uint8 = 3
 
 func (g *LoadBalanceTestGroup) recordURLTestSuccess(realTag string, delay uint16) {
-	g.healthAccess.Lock()
-	delete(g.failures, realTag)
-	g.history.StoreURLTestHistory(realTag, &adapter.URLTestHistory{
+	g.history.RecordLoadBalanceURLTestSuccess(realTag, &adapter.URLTestHistory{
 		Time:  time.Now(),
 		Delay: delay,
 	})
-	g.healthAccess.Unlock()
 }
 
 func (g *LoadBalanceTestGroup) recordURLTestFailure(realTag string) bool {
-	g.healthAccess.Lock()
-	defer g.healthAccess.Unlock()
-	count := g.failures[realTag]
-	if count < ^uint8(0) {
-		count++
-	}
-	g.failures[realTag] = count
-	if count < loadBalanceFailureThreshold {
-		return false
-	}
-	g.history.DeleteURLTestHistory(realTag)
-	return true
+	return g.history.RecordLoadBalanceURLTestFailure(realTag)
 }
 
 func (g *LoadBalanceTestGroup) failureCount(realTag string) uint8 {
-	g.healthAccess.Lock()
-	defer g.healthAccess.Unlock()
-	return g.failures[realTag]
+	return g.history.LoadBalanceURLTestFailureCount(realTag)
 }
 
 func (g *LoadBalanceTestGroup) urlTest(ctx context.Context, force bool) (map[string]uint16, error) {
