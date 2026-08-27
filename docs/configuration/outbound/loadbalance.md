@@ -53,4 +53,4 @@ The test interval. `3m` will be used if empty.
 
 The idle timeout. `30m` will be used if empty.
 
-A member is removed from selection after three consecutive URL test failures. A successful URL test immediately restores it. When every member is unavailable, the configured `fallback` outbound is used.
+Only failed LoadBalance URLTests increment a member's consecutive failure count. The member remains selectable after its first and second consecutive failures and is removed after the third. A successful LoadBalance URLTest immediately restores the member and resets its consecutive failure count to zero. When every member is unavailable, the configured `fallback` outbound is used.
